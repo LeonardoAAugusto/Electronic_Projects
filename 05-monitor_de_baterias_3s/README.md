@@ -35,12 +35,13 @@ Leitura sequencial de até 12 bytes a partir do ponteiro de registrador definido
 | `0x0A` | 1 B | Contador de amostras |
 | `0x0B` | 1 B | CRC-8 (polinômio `0x07`) sobre os bytes `0x00` a `0x0A` |
 
-## Pontos a Confirmar na Montagem / PCB
+## Lógica de Firmware (Referência)
 
-- Conferir na tabela de versões do datasheet do BQ7692006 o comportamento/tensão do LDO `REGOUT` e o caminho de alimentação do `REGSRC` em relação ao `BAT` filtrado.
-- Verificar o pulso de *boot* em `TS1` e o tempo de estabilização antes da primeira leitura (≥ 250 ms).
-- Validar eventual corrente reversa em `SDA`/`SCL` (3,3 V) quando `REGOUT` estiver desabilitado.
-- Alinhar com a equipe do OBDH o endereço I²C definitivo (`0x30`) e a localização dos resistores de *pull-up* no barramento do OBDH.
+O pseudocódigo em sintaxe C que descreve a aquisição, validação e exposição do quadro via I²C está em [`bms_3s_pseudocode.c`](bms_3s_pseudocode.c).
+
+- **Boot e calibração:** aciona `TS1`, aguarda estabilização, habilita o ADC (`SYS_CTRL1`), configura `CC_CFG` (`0x19`) e lê `ADCGAIN1`, `ADCGAIN2` e `ADCOFFSET` para converter leituras de 14 bits em mV.
+- **Aquisição periódica (500 ms):** acorda via RTC, lê `VC1`, `VC2` e `VC5` (com até 3 *retries* por célula), aplica checagem de faixa (`2000–4500 mV`), trata `DEVICE_XREADY` e realiza recuperação do AFE/barramento após falhas consecutivas.
+- **Publicação para o OBDH:** monta o quadro de 12 bytes com `CRC-8` (polinômio `0x07`), atualiza `frame_active` atomicamente e tira um *snapshot* em `tx_snap` no início de cada leitura I²C.
 
 ## Próximos Passos
 
